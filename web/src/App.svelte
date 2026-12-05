@@ -11,6 +11,7 @@
   let mobileMenuOpen = $state(false);
   let system = $state(null);
   let engines = $state({});
+  let backendInstall = $state({ active: false });
   let chats = $state([]);
   let conversation = $state({ id: '', title: '', model: '', messages: [] });
 
@@ -21,6 +22,7 @@
       const data = await api.getSystemStats();
       system = data.system;
       engines = data.engines || {};
+      backendInstall = data.backend_install || { active: false };
     } catch {
       // backend might be restarting
     }
@@ -101,9 +103,9 @@
         onGoModels={() => (activeTab = 'models')}
       />
     {:else if activeTab === 'models'}
-      <ModelsView llm={engines.llm} onRefreshStatus={refreshStatus} />
+      <ModelsView llm={engines.llm} {backendInstall} onRefreshStatus={refreshStatus} />
     {:else if activeTab === 'system'}
-      <SystemView {system} {engines} onRefreshStatus={refreshStatus} />
+      <SystemView {system} {engines} {backendInstall} onRefreshStatus={refreshStatus} />
     {/if}
   </div>
 </div>

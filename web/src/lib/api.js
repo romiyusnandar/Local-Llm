@@ -34,6 +34,9 @@ export const api = {
     }),
   unloadLLM: () => request('/api/engines/llm/unload', { method: 'POST' }),
 
+  installBackend: () => request('/api/backend/install', { method: 'POST' }),
+  cancelBackendInstall: () => request('/api/backend/cancel', { method: 'POST' }),
+
   listChats: () => request('/api/chats'),
   getChat: (id) => request(`/api/chats/${encodeURIComponent(id)}`),
   saveChat: (conv) =>

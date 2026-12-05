@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"local-ai-lite/internal/backend"
 	"local-ai-lite/internal/chat"
 	"local-ai-lite/internal/config"
 	"local-ai-lite/internal/engine"
@@ -34,6 +35,7 @@ func main() {
 	host := flag.String("host", defaultHost, "Bind address (use 0.0.0.0 for LAN)")
 	port := flag.String("port", defaultPort, "HTTP port")
 	dataDir := flag.String("data", defaultData, "Data directory for models, binaries, and chats")
+	noAutoInstall := flag.Bool("no-auto-install", false, "Disable automatic download of llama-server when missing")
 	flag.Parse()
 
 	cfg, err := config.Load(*host, *port, *dataDir)
@@ -43,6 +45,7 @@ func main() {
 
 	engineMgr := engine.NewManager(cfg)
 	llmEngine := engine.NewLLM(cfg, engineMgr)
+	installer := backend.NewInstaller(cfg.BinDir())
 	modelMgr := models.NewManager(cfg.ModelsDir())
 	chatStore := chat.NewStore(cfg.ChatsDir())
 	mon := sysmon.New()
@@ -52,7 +55,7 @@ func main() {
 		log.Printf("warning: embedded web/dist missing: %v", err)
 	}
 
-	srv := server.New(cfg, engineMgr, llmEngine, modelMgr, chatStore, mon, staticFS)
+	srv := server.New(cfg, engineMgr, llmEngine, installer, modelMgr, chatStore, mon, staticFS)
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort(*host, *port),
 		Handler:           srv.Handler(),
@@ -69,8 +72,11 @@ func main() {
 		log.Printf("Data dir: %s", cfg.DataDir)
 		if bin, ok := llmEngine.ResolveBinary(); ok {
 			log.Printf("llama-server detected: %s", bin)
+		} else if !*noAutoInstall {
+			log.Printf("llama-server not found — starting auto-download in background...")
+			_ = installer.StartInstall()
 		} else {
-			log.Printf("llama-server not found yet (install in PATH or place in %s)", cfg.BinDir())
+			log.Printf("llama-server not found (auto-install disabled; place binary in %s)", cfg.BinDir())
 		}
 
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {

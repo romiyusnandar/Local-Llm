@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { api, formatBytes } from '../lib/api.js';
 
-  let { llm, onRefreshStatus } = $props();
+  let { llm, backendInstall, onRefreshStatus } = $props();
 
   let localModels = $state([]);
   let catalog = $state([]);
@@ -89,6 +89,20 @@
     await api.cancelDownload();
     await refresh();
   }
+  async function startBackendInstall() {
+    err = '';
+    try {
+      await api.installBackend();
+      onRefreshStatus?.();
+    } catch (e) {
+      err = e.message;
+    }
+  }
+
+  async function cancelBackendInstall() {
+    await api.cancelBackendInstall().catch(() => {});
+    onRefreshStatus?.();
+  }
 </script>
 
 <div class="flex-1 overflow-y-auto p-4 sm:p-6">
@@ -100,9 +114,54 @@
       </p>
     </div>
 
-    {#if !llm?.binary_found}
-      <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs leading-relaxed">
-        <strong>llama-server belum terdeteksi.</strong> Pastikan binary <code class="px-1 bg-zinc-900 rounded">llama-server</code> ada di <code class="px-1 bg-zinc-900 rounded">PATH</code> (atau atur path manual di tab <strong>System</strong>).
+    {#if backendInstall?.active}
+      <div class="p-4 rounded-xl bg-zinc-900 border border-amber-500/40 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-amber-200 truncate">
+            {#if backendInstall.stage === 'resolving'}
+              Mencari versi terbaru llama-server...
+            {:else if backendInstall.stage === 'extracting'}
+              Mengekstrak {backendInstall.asset_name}...
+            {:else}
+              Downloading {backendInstall.asset_name || 'llama-server'}...
+            {/if}
+          </span>
+          <button
+            onclick={cancelBackendInstall}
+            class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 shrink-0"
+          >
+            Cancel
+          </button>
+        </div>
+        <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+          <div
+            class="h-full bg-amber-400 transition-all duration-300"
+            style="width: {backendInstall.percent || 5}%"
+          ></div>
+        </div>
+        {#if backendInstall.stage === 'downloading'}
+          <div class="flex justify-between text-[11px] font-mono text-zinc-400">
+            <span>{formatBytes(backendInstall.downloaded)} / {backendInstall.total ? formatBytes(backendInstall.total) : '?'} ({backendInstall.percent || 0}%)</span>
+            <span>{formatBytes(backendInstall.speed_bps)}/s</span>
+          </div>
+        {/if}
+      </div>
+    {:else if !llm?.binary_found}
+      <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="leading-relaxed">
+          <strong>llama-server belum terpasang.</strong>
+          {#if backendInstall?.error}
+            <span class="text-rose-300 block mt-0.5">Error terakhir: {backendInstall.error}</span>
+          {:else}
+            Klik tombol di samping untuk download otomatis sesuai OS/arsitektur perangkat ini.
+          {/if}
+        </div>
+        <button
+          onclick={startBackendInstall}
+          class="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 font-medium text-xs shrink-0 transition-colors"
+        >
+          Auto-Download llama-server
+        </button>
       </div>
     {/if}
 

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
 
-  let { system, engines, onRefreshStatus } = $props();
+  let { system, engines, backendInstall, onRefreshStatus } = $props();
 
   let settings = $state({
     idle_timeout_minutes: 5,
@@ -129,6 +129,14 @@
             <div class="text-[11px] font-mono text-zinc-400">
               Idle: {eng.idle_seconds}s
             </div>
+          {:else if eng.name === 'llm' && !eng.binary_found}
+            <button
+              onclick={() => api.installBackend().then(() => onRefreshStatus?.())}
+              disabled={backendInstall?.active}
+              class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-zinc-950 font-medium text-xs shrink-0"
+            >
+              {backendInstall?.active ? `${backendInstall.stage} (${backendInstall.percent || 0}%)` : 'Auto-Download'}
+            </button>
           {/if}
         </div>
       {/each}

@@ -142,6 +142,7 @@ func (e *LLMEngine) Start(modelFilename, modelPath string) error {
 	cmd := exec.Command(binPath, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
+	cmd.Env = append(os.Environ(), libraryPathEnv(e.cfg.BinDir())...)
 
 	e.mu.Lock()
 	e.loading = true
@@ -288,4 +289,23 @@ func (e *LLMEngine) ProxyChatCompletions(w http.ResponseWriter, r *http.Request,
 		}
 	}
 	return nil
+}
+
+func libraryPathEnv(binDir string) []string {
+	switch runtime.GOOS {
+	case "linux", "android":
+		cur := os.Getenv("LD_LIBRARY_PATH")
+		if cur != "" {
+			return []string{"LD_LIBRARY_PATH=" + binDir + ":" + cur}
+		}
+		return []string{"LD_LIBRARY_PATH=" + binDir}
+	case "darwin":
+		cur := os.Getenv("DYLD_LIBRARY_PATH")
+		if cur != "" {
+			return []string{"DYLD_LIBRARY_PATH=" + binDir + ":" + cur}
+		}
+		return []string{"DYLD_LIBRARY_PATH=" + binDir}
+	default:
+		return nil
+	}
 }

@@ -78,20 +78,19 @@ make dev-web
 
 ---
 
-## Menyiapkan `llama-server`
+## Menyiapkan `llama-server` (Otomatis!)
 
-Aplikasi ini otomatis mendeteksi `llama-server` dari `PATH` sistem (atau `~/.local-ai-lite/bin/llama-server`).
+Saat dijalankan pertama kali, jika `llama-server` belum ada di `PATH` atau `~/.local-ai-lite/bin/`, **Local AI Lite akan otomatis mengunduh dan mengekstrak `llama-server`** sesuai OS & arsitektur perangkatmu (termasuk **Linux x64/Vulkan, Windows x64/Vulkan, macOS ARM64/x64, dan Android/Termux ARM64**). Progress unduhan bisa dipantau langsung di tab **Models**.
 
-### Di Android / Termux
+Jika ingin menonaktifkan auto-download (misalnya mode offline penuh atau pakai binary hasil compile sendiri), jalankan dengan `-no-auto-install`.
+
+### Opsional: Compile Manual di Android / Termux
 ```bash
 pkg update && pkg install -y git cmake clang
 git clone https://github.com/ggml-org/llama.cpp
 cd llama.cpp && cmake -B build && cmake --build build --target llama-server -j$(nproc)
 cp build/bin/llama-server $PREFIX/bin/
 ```
-
-### Di Linux / macOS / Windows
-Unduh binary prebuilt dari [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases), lalu taruh `llama-server` (atau `llama-server.exe`) di `PATH` atau di folder `~/.local-ai-lite/bin/`.
 
 ---
 
@@ -102,6 +101,7 @@ Unduh binary prebuilt dari [llama.cpp Releases](https://github.com/ggml-org/llam
 | `-host` | `HOST` | `127.0.0.1` | Gunakan `0.0.0.0` agar bisa diakses dari HP/laptop lain di WiFi sama |
 | `-port` | `PORT` | `1420` | Port HTTP server |
 | `-data` | `DATA_DIR` | `~/.local-ai-lite` | Lokasi simpan model `.gguf`, binary, settings, dan chat |
+| `-no-auto-install` | — | `false` | Matikan auto-download `llama-server` saat startup |
 
 Contoh akses dari perangkat lain di jaringan WiFi yang sama:
 ```bash

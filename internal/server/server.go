@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"local-ai-lite/internal/backend"
 	"local-ai-lite/internal/chat"
 	"local-ai-lite/internal/config"
 	"local-ai-lite/internal/engine"
@@ -16,32 +17,35 @@ import (
 )
 
 type Server struct {
-	cfg      *config.Config
-	engines  *engine.Manager
-	llm      *engine.LLMEngine
-	models   *models.Manager
-	chats    *chat.Store
-	sysmon   *sysmon.Monitor
-	staticFS fs.FS
+	cfg       *config.Config
+	engines   *engine.Manager
+	llm       *engine.LLMEngine
+	installer *backend.Installer
+	models    *models.Manager
+	chats     *chat.Store
+	sysmon    *sysmon.Monitor
+	staticFS  fs.FS
 }
 
 func New(
 	cfg *config.Config,
 	engines *engine.Manager,
 	llm *engine.LLMEngine,
+	installer *backend.Installer,
 	modelMgr *models.Manager,
 	chatStore *chat.Store,
 	mon *sysmon.Monitor,
 	staticFS fs.FS,
 ) *Server {
 	return &Server{
-		cfg:      cfg,
-		engines:  engines,
-		llm:      llm,
-		models:   modelMgr,
-		chats:    chatStore,
-		sysmon:   mon,
-		staticFS: staticFS,
+		cfg:       cfg,
+		engines:   engines,
+		llm:       llm,
+		installer: installer,
+		models:    modelMgr,
+		chats:     chatStore,
+		sysmon:    mon,
+		staticFS:  staticFS,
 	}
 }
 
@@ -53,10 +57,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.handleGetSettings)
 	mux.HandleFunc("PUT /api/settings", s.handleUpdateSettings)
 
-	// Engines (extensible to stt/tts/img)
+	// Engines & Backend Auto-Installer
 	mux.HandleFunc("GET /api/engines/status", s.handleEnginesStatus)
 	mux.HandleFunc("POST /api/engines/llm/load", s.handleLLMLoad)
 	mux.HandleFunc("POST /api/engines/llm/unload", s.handleLLMUnload)
+	mux.HandleFunc("GET /api/backend/status", s.handleBackendStatus)
+	mux.HandleFunc("POST /api/backend/install", s.handleBackendInstall)
+	mux.HandleFunc("POST /api/backend/cancel", s.handleBackendCancel)
 
 	// Models
 	mux.HandleFunc("GET /api/models", s.handleListModels)
@@ -80,9 +87,32 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) handleSystemStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"system":  s.sysmon.Snapshot(),
-		"engines": s.engines.AllStatus(),
+		"system":          s.sysmon.Snapshot(),
+		"engines":         s.engines.AllStatus(),
+		"backend_install": s.installer.Progress(),
 	})
+}
+
+func (s *Server) handleBackendStatus(w http.ResponseWriter, r *http.Request) {
+	binPath, found := s.llm.ResolveBinary()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"installed":   found,
+		"binary_path": binPath,
+		"progress":    s.installer.Progress(),
+	})
+}
+
+func (s *Server) handleBackendInstall(w http.ResponseWriter, r *http.Request) {
+	if err := s.installer.StartInstall(); err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusAccepted, s.installer.Progress())
+}
+
+func (s *Server) handleBackendCancel(w http.ResponseWriter, r *http.Request) {
+	s.installer.Cancel()
+	writeJSON(w, http.StatusOK, map[string]bool{"cancelled": true})
 }
 
 func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
