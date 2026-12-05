@@ -1,4 +1,4 @@
-// Ultra-lightweight, XSS-safe Markdown renderer (~1.5 KB) with zero external deps.
+// Ultra-lightweight, XSS-safe Markdown + <think> parser (~2.5 KB) with copyable code blocks.
 
 function escapeHTML(str) {
   return str
@@ -20,21 +20,49 @@ function renderInline(text) {
   return out;
 }
 
+/**
+ * Extracts <think>...</think> (including unclosed streaming <think> blocks)
+ * or combines with llama-server's separate reasoning_content field.
+ */
+export function splitThinking(content = '', reasoning = '') {
+  let think = reasoning || '';
+  let answer = content || '';
+
+  const fullMatch = answer.match(/<think>([\s\S]*?)<\/think>/);
+  if (fullMatch) {
+    think = (think ? think + '\n' : '') + fullMatch[1].trim();
+    answer = answer.replace(/<think>[\s\S]*?<\/think>/, '').trimStart();
+    return { thinking: think, answer, isThinkingOpen: false };
+  }
+
+  const openIdx = answer.indexOf('<think>');
+  if (openIdx !== -1) {
+    think = (think ? think + '\n' : '') + answer.slice(openIdx + 7);
+    answer = answer.slice(0, openIdx).trim();
+    return { thinking: think, answer, isThinkingOpen: true };
+  }
+
+  return { thinking: think, answer, isThinkingOpen: false };
+}
+
 export function renderMarkdown(src = '') {
   if (!src) return '';
 
-  // Extract fenced code blocks first so their contents aren't parsed as markdown
+  // Extract fenced code blocks with llama.cpp-style header bar + copy button
   const codeBlocks = [];
   const placeholderText = src.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
     const idx = codeBlocks.length;
-    const label = lang ? `<div class="text-[11px] text-zinc-500 mb-1.5 font-mono">${escapeHTML(lang)}</div>` : '';
-    codeBlocks.push(`<pre>${label}<code>${escapeHTML(code.replace(/\n$/, ''))}</code></pre>`);
+    const cleanCode = code.replace(/\n$/, '');
+    const langLabel = lang ? escapeHTML(lang) : 'text';
+    codeBlocks.push(
+      `<div class="code-wrap"><div class="code-hdr"><span>${langLabel}</span><button type="button" class="code-copy-btn" data-copy-code="1">Copy</button></div><pre><code>${escapeHTML(cleanCode)}</code></pre></div>`
+    );
     return `\u0000CODEBLOCK_${idx}\u0000`;
   });
 
   const lines = placeholderText.split('\n');
   const html = [];
-  let inList = null; // 'ul' | 'ol'
+  let inList = null;
 
   const closeList = () => {
     if (inList) {
@@ -54,6 +82,12 @@ export function renderMarkdown(src = '') {
 
     if (!trimmed) {
       closeList();
+      continue;
+    }
+
+    if (/^---+$/.test(trimmed)) {
+      closeList();
+      html.push('<hr />');
       continue;
     }
 

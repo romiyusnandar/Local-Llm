@@ -13,10 +13,17 @@ import (
 	"time"
 )
 
+type TokenStats struct {
+	Tokens int     `json:"tokens,omitempty"`
+	TPS    float64 `json:"tps,omitempty"`
+}
+
 type Message struct {
-	Role      string `json:"role"` // "system", "user", "assistant"
-	Content   string `json:"content"`
-	CreatedAt int64  `json:"created_at"`
+	Role      string      `json:"role"` // "system", "user", "assistant"
+	Content   string      `json:"content"`
+	Reasoning string      `json:"reasoning,omitempty"`
+	Stats     *TokenStats `json:"stats,omitempty"`
+	CreatedAt int64       `json:"created_at"`
 }
 
 type Conversation struct {

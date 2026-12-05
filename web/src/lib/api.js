@@ -44,14 +44,21 @@ export const api = {
   deleteChat: (id) =>
     request(`/api/chats/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  async streamChat({ messages, signal, onToken }) {
+  async streamChat({ messages, params = {}, signal, onToken, onReasoning, onStats }) {
+    const payload = {
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      stream: true,
+    };
+    if (params.temperature !== undefined) payload.temperature = Number(params.temperature);
+    if (params.top_p !== undefined) payload.top_p = Number(params.top_p);
+    if (params.max_tokens && Number(params.max_tokens) > 0) {
+      payload.max_tokens = Number(params.max_tokens);
+    }
+
     const res = await fetch('/api/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages: messages.map((m) => ({ role: m.role, content: m.content })),
-        stream: true,
-      }),
+      body: JSON.stringify(payload),
       signal,
     });
 
@@ -63,6 +70,9 @@ export const api = {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let tokenCount = 0;
+    let firstTokenAt = 0;
+    let serverTimings = null;
 
     while (true) {
       const { value, done } = await reader.read();
@@ -75,12 +85,32 @@ export const api = {
       for (const rawLine of lines) {
         const line = rawLine.trim();
         if (!line.startsWith('data:')) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === '[DONE]') continue;
+        const dataStr = line.slice(5).trim();
+        if (!dataStr || dataStr === '[DONE]') continue;
         try {
-          const parsed = JSON.parse(payload);
-          const delta = parsed.choices?.[0]?.delta?.content;
-          if (delta) onToken(delta);
+          const parsed = JSON.parse(dataStr);
+          const delta = parsed.choices?.[0]?.delta;
+          if (delta?.reasoning_content) {
+            if (!firstTokenAt) firstTokenAt = performance.now();
+            tokenCount++;
+            onReasoning?.(delta.reasoning_content);
+          }
+          if (delta?.content) {
+            if (!firstTokenAt) firstTokenAt = performance.now();
+            tokenCount++;
+            onToken?.(delta.content);
+          }
+          if (parsed.timings) {
+            serverTimings = parsed.timings;
+          }
+          if (firstTokenAt && tokenCount > 0) {
+            const elapsedSec = Math.max((performance.now() - firstTokenAt) / 1000, 0.05);
+            const tps = serverTimings?.predicted_per_second
+              ? serverTimings.predicted_per_second
+              : tokenCount / elapsedSec;
+            const totalTokens = serverTimings?.predicted_n || tokenCount;
+            onStats?.({ tokens: totalTokens, tps: Number(tps.toFixed(1)) });
+          }
         } catch {
           // ignore partial/non-JSON SSE frames
         }
