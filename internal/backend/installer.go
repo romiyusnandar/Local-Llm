@@ -96,26 +96,45 @@ func (in *Installer) run(ctx context.Context) {
 		in.mu.Unlock()
 	}
 
-	version, downloadURL, assetName, err := resolveAsset(ctx)
+	version, candidates, err := resolveCandidates(ctx)
 	if err != nil {
 		fail(err)
 		return
 	}
 
-	log.Printf("[backend-installer] downloading %s (%s)", assetName, version)
-	in.mu.Lock()
-	in.progress.Stage = "downloading"
-	in.progress.Version = version
-	in.progress.AssetName = assetName
-	in.mu.Unlock()
+	var (
+		assetName  string
+		tmpArchive string
+		dlErr      error
+	)
+	for _, cand := range candidates {
+		log.Printf("[backend-installer] downloading %s (%s)", cand.name, version)
+		in.mu.Lock()
+		in.progress.Stage = "downloading"
+		in.progress.Version = version
+		in.progress.AssetName = cand.name
+		in.progress.Downloaded = 0
+		in.progress.Total = 0
+		in.progress.Percent = 0
+		in.mu.Unlock()
 
-	tmpArchive := filepath.Join(in.binDir, assetName+".download")
-	defer os.Remove(tmpArchive)
-
-	if err := in.downloadFile(ctx, downloadURL, tmpArchive); err != nil {
-		fail(err)
+		tmpPath := filepath.Join(in.binDir, cand.name+".download")
+		err := in.downloadFile(ctx, cand.url, tmpPath)
+		if err == nil {
+			assetName = cand.name
+			tmpArchive = tmpPath
+			dlErr = nil
+			break
+		}
+		_ = os.Remove(tmpPath)
+		dlErr = err
+		log.Printf("[backend-installer] candidate %s failed (%v), trying next fallback...", cand.name, err)
+	}
+	if dlErr != nil {
+		fail(dlErr)
 		return
 	}
+	defer os.Remove(tmpArchive)
 
 	in.mu.Lock()
 	in.progress.Stage = "extracting"
@@ -212,16 +231,21 @@ func targetCandidates() ([]string, error) {
 	return nil, fmt.Errorf("no prebuilt llama-server binary for %s/%s", goos, arch)
 }
 
-func resolveAsset(ctx context.Context) (version, downloadURL, assetName string, err error) {
-	candidates, err := targetCandidates()
+type assetCandidate struct {
+	name string
+	url  string
+}
+
+func resolveCandidates(ctx context.Context) (version string, list []assetCandidate, err error) {
+	suffixes, err := targetCandidates()
 	if err != nil {
-		return "", "", "", err
+		return "", nil, err
 	}
 
-	// Try GitHub latest release API first
+	// Try GitHub latest release API first (may be rate-limited on shared/mobile IPs)
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest", nil)
 	req.Header.Set("User-Agent", "local-ai-lite")
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second}
 
 	if resp, rerr := client.Do(req); rerr == nil {
 		defer resp.Body.Close()
@@ -233,32 +257,37 @@ func resolveAsset(ctx context.Context) (version, downloadURL, assetName string, 
 					BrowserDownloadURL string `json:"browser_download_url"`
 				} `json:"assets"`
 			}
-			if json.NewDecoder(resp.Body).Decode(&rel) == nil && rel.TagName != "" {
-				for _, suffix := range candidates {
-					for _, a := range rel.Assets {
-						if strings.HasPrefix(a.Name, "llama-") && strings.HasSuffix(a.Name, suffix) {
-							return rel.TagName, a.BrowserDownloadURL, a.Name, nil
-						}
-					}
-				}
-				// Flexible fallback for Snapdragon asset naming variations
+			if json.NewDecoder(resp.Body).Decode(&rel) == nil && strings.HasPrefix(rel.TagName, "b") {
+				var matched []assetCandidate
 				if BuildVariant == "snapdragon" {
 					for _, a := range rel.Assets {
 						low := strings.ToLower(a.Name)
 						if strings.HasPrefix(low, "llama-") && strings.Contains(low, "snapdragon") && strings.Contains(low, "android") && (strings.HasSuffix(low, ".tar.gz") || strings.HasSuffix(low, ".zip")) {
-							return rel.TagName, a.BrowserDownloadURL, a.Name, nil
+							matched = append(matched, assetCandidate{name: a.Name, url: a.BrowserDownloadURL})
 						}
 					}
+				}
+				for _, suffix := range suffixes {
+					for _, a := range rel.Assets {
+						if strings.HasPrefix(a.Name, "llama-") && strings.HasSuffix(a.Name, suffix) {
+							matched = append(matched, assetCandidate{name: a.Name, url: a.BrowserDownloadURL})
+						}
+					}
+				}
+				if len(matched) > 0 {
+					return rel.TagName, matched, nil
 				}
 			}
 		}
 	}
 
-	// Fallback to known-good pinned version if GitHub API is rate-limited
-	suffix := candidates[0]
-	assetName = fmt.Sprintf("llama-%s%s", fallbackVersion, suffix)
-	downloadURL = fmt.Sprintf("https://github.com/ggml-org/llama.cpp/releases/download/%s/%s", fallbackVersion, assetName)
-	return fallbackVersion, downloadURL, assetName, nil
+	// Reliable fallback using known-good verified release (no GitHub API rate limit)
+	for _, suffix := range suffixes {
+		name := fmt.Sprintf("llama-%s%s", fallbackVersion, suffix)
+		url := fmt.Sprintf("https://github.com/ggml-org/llama.cpp/releases/download/%s/%s", fallbackVersion, name)
+		list = append(list, assetCandidate{name: name, url: url})
+	}
+	return fallbackVersion, list, nil
 }
 
 func (in *Installer) downloadFile(ctx context.Context, rawURL, dest string) error {
