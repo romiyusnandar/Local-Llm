@@ -22,6 +22,10 @@ import (
 
 const fallbackVersion = "b10305"
 
+// BuildVariant is set at compile time via -ldflags="-X local-ai-lite/internal/backend.BuildVariant=snapdragon".
+// Supported values: "default", "universal", "snapdragon".
+var BuildVariant = "default"
+
 type InstallProgress struct {
 	Active     bool    `json:"active"`
 	Stage      string  `json:"stage,omitempty"` // "resolving", "downloading", "extracting", "done"
@@ -171,7 +175,10 @@ func targetCandidates() ([]string, error) {
 	goos := runtime.GOOS
 	arch := runtime.GOARCH
 
-	if goos == "android" || (goos == "linux" && arch == "arm64" && isTermux()) {
+	if goos == "android" || (goos == "linux" && arch == "arm64" && (isTermux() || BuildVariant == "snapdragon" || BuildVariant == "universal")) {
+		if BuildVariant == "snapdragon" {
+			return []string{"-bin-android-arm64-snapdragon.tar.gz", "-bin-android-arm64.tar.gz"}, nil
+		}
 		return []string{"-bin-android-arm64.tar.gz"}, nil
 	}
 

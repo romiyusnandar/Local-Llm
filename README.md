@@ -18,9 +18,14 @@ Studio AI lokal yang **super ringan, hemat RAM, single-binary (~5.7 MB)**, dan b
 
 Tidak perlu install Go atau Node.js — tinggal copy-paste perintah di bawah sesuai perangkatmu (mengambil build terbaru dari halaman [GitHub Releases](https://github.com/romiyusnandar/Local-Llm/releases)):
 
-### Android / Termux (ARM64)
+### Android / Termux — Universal (Semua HP: MediaTek, Exynos, Tensor, Snapdragon)
 ```bash
-curl -fL https://github.com/romiyusnandar/Local-Llm/releases/latest/download/local-ai-lite-android-arm64 -o local-ai-lite && chmod +x local-ai-lite && ./local-ai-lite
+curl -fL https://github.com/romiyusnandar/Local-Llm/releases/latest/download/local-ai-lite-android-universal -o local-ai-lite && chmod +x local-ai-lite && ./local-ai-lite
+```
+
+### Android / Termux — Snapdragon (Akselerasi Adreno GPU OpenCL & Hexagon NPU)
+```bash
+curl -fL https://github.com/romiyusnandar/Local-Llm/releases/latest/download/local-ai-lite-android-snapdragon -o local-ai-lite && chmod +x local-ai-lite && ./local-ai-lite
 ```
 
 ### Linux (x86_64)
@@ -60,10 +65,10 @@ git clone https://github.com/romiyusnandar/Local-Llm.git
 cd Local-Llm
 make build-android
 ```
-Hasilnya ada di `dist/local-ai-lite-android-arm64` — tinggal salin ke HP lalu jalankan di Termux:
+Hasilnya ada di `dist/local-ai-lite-android-universal` dan `dist/local-ai-lite-android-snapdragon` — tinggal salin salah satu ke HP lalu jalankan di Termux:
 ```bash
-chmod +x local-ai-lite-android-arm64
-./local-ai-lite-android-arm64
+chmod +x local-ai-lite-android-universal
+./local-ai-lite-android-universal
 ```
 
 ### Mode Development (Hot-Reload)

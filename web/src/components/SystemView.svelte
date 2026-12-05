@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
 
-  let { system, engines, backendInstall, onRefreshStatus } = $props();
+  let { system, engines, backendInstall, variant = 'default', onRefreshStatus } = $props();
 
   let settings = $state({
     idle_timeout_minutes: 5,
@@ -10,6 +10,7 @@
     threads: 4,
     gpu_layers: 0,
     kv_cache_type: 'q8_0',
+    device: '',
     llama_binary_path: '',
   });
   let saving = $state(false);
@@ -51,11 +52,18 @@
           Monitoring resource real-time & pengaturan efisiensi memori untuk PC / Android Termux.
         </p>
       </div>
-      {#if system?.is_termux}
-        <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
-          Android / Termux
-        </span>
-      {/if}
+      <div class="flex items-center gap-2">
+        {#if variant && variant !== 'default'}
+          <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-mono">
+            {variant}
+          </span>
+        {/if}
+        {#if system?.is_termux}
+          <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+            Android / Termux
+          </span>
+        {/if}
+      </div>
     </div>
 
     <!-- System Cards -->
@@ -201,6 +209,16 @@
             min="0"
             max="999"
             bind:value={settings.gpu_layers}
+            class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-zinc-100"
+          />
+        </label>
+
+        <label class="space-y-1.5">
+          <span class="text-zinc-300 block">Compute Device (`--device`, opsional)</span>
+          <input
+            type="text"
+            bind:value={settings.device}
+            placeholder="Kosong = auto (Snapdragon: HTP0, GPUOpenCL, CPU)"
             class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-zinc-100"
           />
         </label>

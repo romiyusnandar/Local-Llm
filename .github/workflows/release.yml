@@ -34,7 +34,8 @@ jobs:
         run: |
           mkdir -p release
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o release/local-ai-lite-linux-amd64 .
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o release/local-ai-lite-android-arm64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X local-ai-lite/internal/backend.BuildVariant=universal" -o release/local-ai-lite-android-universal .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X local-ai-lite/internal/backend.BuildVariant=snapdragon" -o release/local-ai-lite-android-snapdragon .
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o release/local-ai-lite-windows-amd64.exe .
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o release/local-ai-lite-darwin-arm64 .
 

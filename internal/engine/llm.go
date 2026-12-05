@@ -138,6 +138,9 @@ func (e *LLMEngine) Start(modelFilename, modelPath string) error {
 	if settings.KVCacheType != "" && settings.KVCacheType != "f16" {
 		args = append(args, "--cache-type-k", settings.KVCacheType, "--cache-type-v", settings.KVCacheType)
 	}
+	if settings.Device != "" {
+		args = append(args, "--device", settings.Device)
+	}
 
 	cmd := exec.Command(binPath, args...)
 	cmd.Stdout = os.Stdout
@@ -294,11 +297,19 @@ func (e *LLMEngine) ProxyChatCompletions(w http.ResponseWriter, r *http.Request,
 func libraryPathEnv(binDir string) []string {
 	switch runtime.GOOS {
 	case "linux", "android":
-		cur := os.Getenv("LD_LIBRARY_PATH")
-		if cur != "" {
-			return []string{"LD_LIBRARY_PATH=" + binDir + ":" + cur}
+		var envs []string
+		if cur := os.Getenv("LD_LIBRARY_PATH"); cur != "" {
+			envs = append(envs, "LD_LIBRARY_PATH="+binDir+":"+cur)
+		} else {
+			envs = append(envs, "LD_LIBRARY_PATH="+binDir)
 		}
-		return []string{"LD_LIBRARY_PATH=" + binDir}
+		// Required by Qualcomm Hexagon NPU (HTP) to discover libggml-htp-vNN.so
+		if cur := os.Getenv("ADSP_LIBRARY_PATH"); cur != "" {
+			envs = append(envs, "ADSP_LIBRARY_PATH="+binDir+";"+cur)
+		} else {
+			envs = append(envs, "ADSP_LIBRARY_PATH="+binDir+";/system/lib/rfsa/adsp;/system/vendor/lib/rfsa/adsp;/dsp")
+		}
+		return envs
 	case "darwin":
 		cur := os.Getenv("DYLD_LIBRARY_PATH")
 		if cur != "" {

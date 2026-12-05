@@ -15,6 +15,7 @@ type Settings struct {
 	Threads            int    `json:"threads"`              // 0 = auto
 	GPULayers          int    `json:"gpu_layers"`           // 0 = CPU only, 99 = offload all
 	KVCacheType        string `json:"kv_cache_type"`        // f16, q8_0, q4_0
+	Device             string `json:"device"`               // optional --device (e.g. HTP0, GPUOpenCL, CPU)
 	LlamaBinaryPath    string `json:"llama_binary_path"`    // optional override
 }
 

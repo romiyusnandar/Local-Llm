@@ -12,6 +12,7 @@
   let system = $state(null);
   let engines = $state({});
   let backendInstall = $state({ active: false });
+  let variant = $state('default');
   let chats = $state([]);
   let conversation = $state({ id: '', title: '', model: '', messages: [] });
 
@@ -23,6 +24,7 @@
       system = data.system;
       engines = data.engines || {};
       backendInstall = data.backend_install || { active: false };
+      variant = data.variant || 'default';
     } catch {
       // backend might be restarting
     }
@@ -105,7 +107,7 @@
     {:else if activeTab === 'models'}
       <ModelsView llm={engines.llm} {backendInstall} onRefreshStatus={refreshStatus} />
     {:else if activeTab === 'system'}
-      <SystemView {system} {engines} {backendInstall} onRefreshStatus={refreshStatus} />
+      <SystemView {system} {engines} {backendInstall} {variant} onRefreshStatus={refreshStatus} />
     {/if}
   </div>
 </div>

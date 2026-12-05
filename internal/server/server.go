@@ -90,6 +90,7 @@ func (s *Server) handleSystemStats(w http.ResponseWriter, r *http.Request) {
 		"system":          s.sysmon.Snapshot(),
 		"engines":         s.engines.AllStatus(),
 		"backend_install": s.installer.Progress(),
+		"variant":         backend.BuildVariant,
 	})
 }
 
