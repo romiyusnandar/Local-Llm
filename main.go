@@ -20,6 +20,7 @@ import (
 	"local-ai-lite/internal/config"
 	"local-ai-lite/internal/engine"
 	"local-ai-lite/internal/models"
+	"local-ai-lite/internal/netfix"
 	"local-ai-lite/internal/server"
 	"local-ai-lite/internal/sysmon"
 )
@@ -28,6 +29,8 @@ import (
 var embeddedWeb embed.FS
 
 func main() {
+	netfix.Init()
+
 	defaultHost := envOr("HOST", "127.0.0.1")
 	defaultPort := envOr("PORT", "1420")
 	defaultData := envOr("DATA_DIR", defaultDataDir())

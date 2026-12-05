@@ -241,6 +241,15 @@ func resolveAsset(ctx context.Context) (version, downloadURL, assetName string, 
 						}
 					}
 				}
+				// Flexible fallback for Snapdragon asset naming variations
+				if BuildVariant == "snapdragon" {
+					for _, a := range rel.Assets {
+						low := strings.ToLower(a.Name)
+						if strings.HasPrefix(low, "llama-") && strings.Contains(low, "snapdragon") && strings.Contains(low, "android") && (strings.HasSuffix(low, ".tar.gz") || strings.HasSuffix(low, ".zip")) {
+							return rel.TagName, a.BrowserDownloadURL, a.Name, nil
+						}
+					}
+				}
 			}
 		}
 	}
